@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Attendance OS</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for Pie/Doughnut Charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4f46e5', // Indigo 600
+                        secondary: '#4338ca', // Indigo 700
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .hidden { display: none !important; }
+        .tab-btn { transition: all 0.3s ease; }
+        .tab-active { border-bottom: 3px solid #4f46e5; color: #4f46e5; font-weight: 600; }
+        .glass-card { background: white; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03); border: 1px solid #f1f5f9; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Header & Navigation -->
+    <header class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-50">
+        <div class="bg-gradient-to-r from-primary to-blue-500 px-6 py-4 text-white">
+            <div class="max-w-7xl mx-auto flex justify-between items-center">
+                <h1 class="text-2xl font-bold tracking-tight">Korvil Attendance </h1>
+                <span class="text-sm bg-white/20 px-3 py-1 rounded-full backdrop-blur-sm" id="current-date-display"></span>
+            </div>
+        </div>
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="flex space-x-8 pt-4" id="tabs">
+                <button onclick="switchTab('dashboard')" class="tab-btn tab-active pb-3 text-slate-500 hover:text-primary" data-target="dashboard">
+                    <svg class="w-5 h-5 inline-block mr-1 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                    Dashboard
+                </button>
+                <button onclick="switchTab('attendance')" class="tab-btn pb-3 text-slate-500 hover:text-primary" data-target="attendance">
+                    <svg class="w-5 h-5 inline-block mr-1 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Daily Attendance
+                </button>
+                <button onclick="switchTab('employees')" class="tab-btn pb-3 text-slate-500 hover:text-primary" data-target="employees">
+                    <svg class="w-5 h-5 inline-block mr-1 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                    Manage Employees
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="max-w-7xl mx-auto px-6 py-8 flex-1 w-full">
+
+        <!-- 1. DASHBOARD TAB -->
+        <div id="dashboard" class="tab-content animate-fade-in">
+            <!-- Top Stats -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                <div class="glass-card p-6 flex items-center justify-between border-l-4 border-l-primary">
+                    <div>
+                        <h3 class="text-slate-500 font-medium text-sm uppercase tracking-wider">Total Workforce</h3>
+                        <p class="text-4xl font-bold text-slate-800 mt-2" id="stat-total-emp">0</p>
+                    </div>
+                    <div class="p-4 bg-indigo-50 rounded-full text-primary">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                    </div>
+                </div>
+                <div class="glass-card p-6 flex items-center justify-between border-l-4 border-l-emerald-500">
+                    <div>
+                        <h3 class="text-slate-500 font-medium text-sm uppercase tracking-wider">Present Today</h3>
+                        <p class="text-4xl font-bold text-slate-800 mt-2" id="stat-present-today">0</p>
+                    </div>
+                    <div class="p-4 bg-emerald-50 rounded-full text-emerald-500">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Employee Analytics Search -->
+            <div class="glass-card p-8">
+                <h2 class="text-xl font-bold text-slate-800 mb-6">Employee Performance Analytics</h2>
+                <div class="flex gap-4 mb-8">
+                    <select id="search-emp-select" class="flex-1 p-3 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition">
+                        <option value="">Select an employee to view report...</option>
+                    </select>
+                    <button id="btn-search-emp" class="bg-primary text-white px-8 py-3 rounded-lg hover:bg-secondary font-medium transition shadow-lg shadow-indigo-200">Generate Report</button>
+                </div>
+                
+                <!-- Report Container -->
+                <div id="analytics-results" class="hidden border-t border-slate-100 pt-8 mt-4">
+                    <h3 class="text-2xl font-bold text-slate-800 mb-6" id="analytics-name">Employee Name</h3>
+                    
+                    <!-- Charts & High-level Stats -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                        <!-- Chart 1: Days -->
+                        <div class="bg-slate-50 p-6 rounded-xl border border-slate-100 flex flex-col items-center">
+                            <h4 class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4">Monthly Working Days</h4>
+                            <div class="relative w-48 h-48">
+                                <canvas id="daysChart"></canvas>
+                            </div>
+                            <p class="mt-4 text-2xl font-bold text-primary" id="stat-month-days">0 <span class="text-sm text-slate-500 font-normal">days logged</span></p>
+                        </div>
+                        
+                        <!-- Chart 2: Hours -->
+                        <div class="bg-slate-50 p-6 rounded-xl border border-slate-100 flex flex-col items-center">
+                            <h4 class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4">Monthly Hours Worked</h4>
+                            <div class="relative w-48 h-48">
+                                <canvas id="hoursChart"></canvas>
+                            </div>
+                            <p class="mt-4 text-2xl font-bold text-emerald-600" id="stat-month-hours">0.00 <span class="text-sm text-slate-500 font-normal">hrs logged</span></p>
+                        </div>
+                    </div>
+
+                    <!-- Detailed Table -->
+                    <h4 class="text-lg font-bold text-slate-800 mb-4">Detailed Daily Logs</h4>
+                    <div class="overflow-x-auto rounded-lg border border-slate-200 shadow-sm">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-600 text-sm border-b border-slate-200">
+                                    <th class="p-4 font-semibold">Date</th>
+                                    <th class="p-4 font-semibold">Time In</th>
+                                    <th class="p-4 font-semibold">Time Out</th>
+                                    <th class="p-4 font-semibold">Break Duration</th>
+                                    <th class="p-4 font-semibold">Net Hours</th>
+                                </tr>
+                            </thead>
+                            <tbody id="analytics-table-body" class="text-sm divide-y divide-slate-100">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. DAILY ATTENDANCE TAB -->
+        <div id="attendance" class="tab-content hidden animate-fade-in">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold text-slate-800">Live Attendance Control Desk</h2>
+            </div>
+            <div class="glass-card overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                            <th class="p-5 font-semibold">Employee</th>
+                            <th class="p-5 font-semibold">Current Status</th>
+                            <th class="p-5 font-semibold text-right">Action Controls</th>
+                        </tr>
+                    </thead>
+                    <tbody id="attendance-table-body" class="divide-y divide-slate-100">
+                        <!-- Populated dynamically -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 3. MANAGE EMPLOYEES TAB -->
+        <div id="employees" class="tab-content hidden animate-fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Add Form -->
+                <div class="lg:col-span-1">
+                    <div class="glass-card p-6 sticky top-24">
+                        <h2 class="text-lg font-bold text-slate-800 mb-4">Onboard Employee</h2>
+                        <form id="add-emp-form" class="flex flex-col gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-600 mb-1">Full Name</label>
+                                <input type="text" id="emp-name" placeholder="e.g. Jane Doe" required class="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition">
+                            </div>
+                            <button type="submit" class="w-full bg-slate-800 text-white px-6 py-3 rounded-lg hover:bg-slate-700 font-medium transition shadow-md">Add to System</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Roster -->
+                <div class="lg:col-span-2">
+                    <div class="glass-card overflow-hidden">
+                        <div class="p-6 border-b border-slate-100">
+                            <h2 class="text-lg font-bold text-slate-800">Company Roster</h2>
+                        </div>
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200 text-sm">
+                                    <th class="p-4 font-semibold">System ID</th>
+                                    <th class="p-4 font-semibold">Employee Name</th>
+                                    <th class="p-4 font-semibold">Joined Date</th>
+                                    <th class="p-4 font-semibold text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="employee-table-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Firebase & Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        // Added deleteDoc to imports
+        import { getFirestore, collection, addDoc, doc, setDoc, getDocs, updateDoc, query, where, deleteDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // ==========================================
+        // 1. FIREBASE CONFIGURATION (REPLACE THIS)
+        // ==========================================
+        const firebaseConfig = {
+         apiKey: "AIzaSyA71jGf1fraXstXALC4ohRo_t-8RWD855g",
+          authDomain: "nexasync-ba927.firebaseapp.com",
+         projectId: "nexasync-ba927",
+         storageBucket: "nexasync-ba927.firebasestorage.app",
+         messagingSenderId: "592944687582",
+         appId: "1:592944687582:web:8e603ca544515ca1eed54f",
+         measurementId: "G-BEHFB61PCN"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Global state and Chart instances
+        let employees = [];
+        let daysChartInstance = null;
+        let hoursChartInstance = null;
+        
+        const getTodayString = () => new Date().toISOString().split('T')[0];
+        
+        const formatTime = (isoString) => {
+            if (!isoString) return '--';
+            return new Date(isoString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        };
+        
+        const formatDate = (isoString) => {
+            if (!isoString) return '--';
+            return new Date(isoString).toLocaleDateString();
+        };
+
+        document.getElementById('current-date-display').innerText = new Date().toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+        // Tab Switcher
+        window.switchTab = (tabId) => {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('tab-active'));
+            document.getElementById(tabId).classList.remove('hidden');
+            document.querySelector(`[data-target="${tabId}"]`).classList.add('tab-active');
+            
+            if(tabId === 'attendance') loadDailyAttendance();
+            if(tabId === 'dashboard') loadDashboardSummary();
+        };
+
+        // ==========================================
+        // EMPLOYEE MANAGEMENT & DELETION
+        // ==========================================
+        const loadEmployees = async () => {
+            const querySnapshot = await getDocs(collection(db, "employees"));
+            employees = [];
+            const tbody = document.getElementById('employee-table-body');
+            const select = document.getElementById('search-emp-select');
+            
+            tbody.innerHTML = '';
+            select.innerHTML = '<option value="">Select an employee to view report...</option>';
+
+            querySnapshot.forEach((doc) => {
+                const emp = { id: doc.id, ...doc.data() };
+                employees.push(emp);
+                
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-4 text-slate-500 font-mono text-xs">${emp.id}</td>
+                        <td class="p-4 font-semibold text-slate-800">${emp.name}</td>
+                        <td class="p-4 text-slate-500">${formatDate(emp.created_at)}</td>
+                        <td class="p-4 text-right">
+                            <button onclick="deleteEmployee('${emp.id}')" class="bg-rose-50 text-rose-600 hover:bg-rose-100 px-3 py-1.5 rounded-md text-sm font-medium transition border border-rose-100">Delete</button>
+                        </td>
+                    </tr>`;
+                
+                select.innerHTML += `<option value="${emp.id}">${emp.name}</option>`;
+            });
+            
+            loadDashboardSummary();
+        };
+
+        document.getElementById('add-emp-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nameInput = document.getElementById('emp-name');
+            const name = nameInput.value.trim();
+            const btn = e.target.querySelector('button');
+            
+            if (!name) return;
+            btn.innerHTML = 'Adding...'; btn.disabled = true;
+
+            try {
+                await addDoc(collection(db, "employees"), { name: name, created_at: new Date().toISOString() });
+                nameInput.value = '';
+                await loadEmployees();
+            } catch (error) {
+                console.error("Error:", error);
+                alert("Failed to add employee.");
+            } finally {
+                btn.innerHTML = 'Add to System'; btn.disabled = false;
+            }
+        });
+
+        // Delete Employee Logic
+        window.deleteEmployee = async (empId) => {
+            // Confirmation prompt
+            const userConfirmed = confirm("Are you sure you really want to delete this employee? \n\nThis will permanently delete all of their data, including all past attendance logs, total working days, and tracked hours. This action cannot be undone.");
+            
+            if (!userConfirmed) return;
+
+            try {
+                // 1. Delete the employee document from the 'employees' collection
+                await deleteDoc(doc(db, "employees", empId));
+
+                // 2. Query all attendance documents belonging to this employee
+                const attendanceQuery = query(collection(db, "attendance"), where("employeeId", "==", empId));
+                const attendanceDocs = await getDocs(attendanceQuery);
+
+                // 3. Loop through and delete all their attendance records
+                const deletePromises = [];
+                attendanceDocs.forEach((attendanceRecord) => {
+                    deletePromises.push(deleteDoc(doc(db, "attendance", attendanceRecord.id)));
+                });
+                
+                // Wait for all attendance records to be deleted
+                await Promise.all(deletePromises);
+
+                alert("Employee and all related data successfully deleted.");
+                
+                // Refresh UI
+                await loadEmployees();
+                // If on the dashboard, hide any currently open report to avoid showing dead data
+                document.getElementById('analytics-results').classList.add('hidden');
+                
+            } catch (error) {
+                console.error("Error deleting employee:", error);
+                alert("An error occurred while deleting the employee. Please try again.");
+            }
+        };
+
+        // ==========================================
+        // ATTENDANCE LOGIC
+        // ==========================================
+        window.handleAttendanceAction = async (employeeId, action) => {
+            const today = getTodayString();
+            const docId = `${employeeId}_${today}`;
+            const docRef = doc(db, "attendance", docId);
+            const now = new Date().toISOString();
+
+            try {
+                if (action === 'present') {
+                    await setDoc(docRef, { employeeId, date: today, login_time: now, break_start: null, break_end: null, logout_time: null });
+                } else if (action === 'start_break') {
+                    await updateDoc(docRef, { break_start: now });
+                } else if (action === 'end_break') {
+                    await updateDoc(docRef, { break_end: now });
+                } else if (action === 'logout') {
+                    await updateDoc(docRef, { logout_time: now });
+                }
+                loadDailyAttendance();
+                loadDashboardSummary();
+            } catch (error) {
+                console.error("Error:", error);
+                alert("Action failed.");
+            }
+        };
+
+        const loadDailyAttendance = async () => {
+            const tbody = document.getElementById('attendance-table-body');
+            tbody.innerHTML = '<tr><td colspan="3" class="p-6 text-center text-slate-500">Syncing with database...</td></tr>';
+            
+            const today = getTodayString();
+            const q = query(collection(db, "attendance"), where("date", "==", today));
+            const todayRecords = await getDocs(q);
+            const attendanceMap = {}; 
+            
+            todayRecords.forEach(doc => attendanceMap[doc.data().employeeId] = doc.data());
+
+            tbody.innerHTML = '';
+
+            employees.forEach(emp => {
+                const record = attendanceMap[emp.id];
+                
+                let statusBadge = '<span class="px-3 py-1 bg-slate-100 text-slate-600 rounded-full text-xs font-semibold border border-slate-200">Awaiting Check-in</span>';
+                let btnPresent = false, btnStartBreak = false, btnEndBreak = false, btnLogout = false;
+
+                if (!record) {
+                    btnPresent = true;
+                } else if (record.logout_time) {
+                    statusBadge = '<span class="px-3 py-1 bg-slate-800 text-white rounded-full text-xs font-semibold">Shift Ended</span>';
+                } else if (record.break_start && !record.break_end) {
+                    statusBadge = '<span class="px-3 py-1 bg-amber-100 text-amber-700 rounded-full text-xs font-semibold border border-amber-200">On Break</span>';
+                    btnEndBreak = true; 
+                } else {
+                    statusBadge = '<span class="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs font-semibold border border-emerald-200">Active / Present</span>';
+                    btnLogout = true; 
+                    if (!record.break_start) btnStartBreak = true; 
+                }
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-5 font-semibold text-slate-800">${emp.name}</td>
+                        <td class="p-5">${statusBadge}</td>
+                        <td class="p-5 flex justify-end gap-2">
+                            <button onclick="handleAttendanceAction('${emp.id}', 'present')" class="${btnPresent ? 'bg-primary hover:bg-secondary text-white shadow-sm' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} px-4 py-2 text-sm font-medium rounded-lg transition" ${!btnPresent ? 'disabled' : ''}>Login</button>
+                            
+                            <button onclick="handleAttendanceAction('${emp.id}', 'start_break')" class="${btnStartBreak ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-sm' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} px-4 py-2 text-sm font-medium rounded-lg transition" ${!btnStartBreak ? 'disabled' : ''}>Break Out</button>
+                            
+                            <button onclick="handleAttendanceAction('${emp.id}', 'end_break')" class="${btnEndBreak ? 'bg-blue-500 hover:bg-blue-600 text-white shadow-sm' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} px-4 py-2 text-sm font-medium rounded-lg transition" ${!btnEndBreak ? 'disabled' : ''}>Break In</button>
+                            
+                            <button onclick="handleAttendanceAction('${emp.id}', 'logout')" class="${btnLogout ? 'bg-rose-500 hover:bg-rose-600 text-white shadow-sm' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} px-4 py-2 text-sm font-medium rounded-lg transition" ${!btnLogout ? 'disabled' : ''}>Logout</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        };
+
+        // ==========================================
+        // ANALYTICS & CHARTS
+        // ==========================================
+        const loadDashboardSummary = async () => {
+            document.getElementById('stat-total-emp').innerText = employees.length;
+            const todayRecords = await getDocs(query(collection(db, "attendance"), where("date", "==", getTodayString())));
+            document.getElementById('stat-present-today').innerText = todayRecords.size;
+        };
+
+        const calculateHours = (login, logout, breakStart, breakEnd) => {
+            if (!login || !logout) return 0;
+            const t1 = new Date(login).getTime();
+            const t2 = new Date(logout).getTime();
+            let durationMs = t2 - t1;
+
+            if (breakStart && breakEnd) {
+                durationMs -= (new Date(breakEnd).getTime() - new Date(breakStart).getTime());
+            }
+            return Math.max(0, durationMs / (1000 * 60 * 60)); 
+        };
+
+        const renderCharts = (workedDays, totalHoursWorked) => {
+            const daysCtx = document.getElementById('daysChart').getContext('2d');
+            const hoursCtx = document.getElementById('hoursChart').getContext('2d');
+
+            if (daysChartInstance) daysChartInstance.destroy();
+            if (hoursChartInstance) hoursChartInstance.destroy();
+
+            // Assume ~22 working days in a month for calculation purposes
+            const targetMonthDays = 22; 
+            const missedDays = Math.max(0, targetMonthDays - workedDays);
+            
+            // Assume 8 hours per worked day
+            const targetHours = workedDays * 8; 
+            const missedHours = Math.max(0, targetHours - totalHoursWorked);
+
+            // 1. Days Chart
+            daysChartInstance = new Chart(daysCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Days Worked', 'Missed/Remaining Days'],
+                    datasets: [{
+                        data: [workedDays, missedDays],
+                        backgroundColor: ['#4f46e5', '#e2e8f0'],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: { plugins: { legend: { display: false } }, cutout: '75%' }
+            });
+
+            // 2. Hours Chart
+            hoursChartInstance = new Chart(hoursCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Hours Logged', 'Hours Short (Target 8h/day)'],
+                    datasets: [{
+                        data: [totalHoursWorked, missedHours],
+                        backgroundColor: ['#10b981', '#f1f5f9'],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: { plugins: { legend: { display: false } }, cutout: '75%' }
+            });
+        };
+
+        document.getElementById('btn-search-emp').addEventListener('click', async () => {
+            const empId = document.getElementById('search-emp-select').value;
+            if (!empId) { alert("Please select an employee."); return; }
+
+            const empName = employees.find(e => e.id === empId).name;
+            document.getElementById('analytics-name').innerText = `Report: ${empName}`;
+            
+            const resultsDiv = document.getElementById('analytics-results');
+            const tbody = document.getElementById('analytics-table-body');
+            tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-500">Compiling data...</td></tr>';
+            resultsDiv.classList.remove('hidden');
+
+            const currentMonth = new Date().toISOString().slice(0, 7); 
+            let monthDays = 0;
+            let monthHours = 0;
+
+            const q = query(collection(db, "attendance"), where("employeeId", "==", empId));
+            const querySnapshot = await getDocs(q);
+            
+            const records = [];
+            querySnapshot.forEach(doc => records.push(doc.data()));
+            records.sort((a, b) => b.date.localeCompare(a.date));
+
+            tbody.innerHTML = '';
+            
+            if (records.length === 0) {
+                 tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-500">No attendance records found for this employee.</td></tr>';
+                 renderCharts(0, 0);
+            } else {
+                records.forEach(rec => {
+                    const hours = calculateHours(rec.login_time, rec.logout_time, rec.break_start, rec.break_end);
+                    
+                    if (rec.date.startsWith(currentMonth) && rec.login_time) {
+                        monthDays++;
+                        monthHours += hours;
+                    }
+
+                    let breakText = '<span class="text-slate-400">No break</span>';
+                    if (rec.break_start && rec.break_end) {
+                        const bMins = Math.round((new Date(rec.break_end) - new Date(rec.break_start)) / 60000);
+                        breakText = `${bMins} mins`;
+                    } else if (rec.break_start) {
+                        breakText = '<span class="text-amber-500">In Progress</span>';
+                    }
+
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="p-4 font-medium text-slate-700">${rec.date}</td>
+                            <td class="p-4 text-emerald-600 font-medium">${formatTime(rec.login_time)}</td>
+                            <td class="p-4 text-rose-500 font-medium">${formatTime(rec.logout_time)}</td>
+                            <td class="p-4 text-slate-600">${breakText}</td>
+                            <td class="p-4 font-bold text-slate-800">${hours > 0 ? hours.toFixed(2) + ' <span class="text-xs font-normal text-slate-500">hrs</span>' : '--'}</td>
+                        </tr>
+                    `;
+                });
+                renderCharts(monthDays, monthHours);
+            }
+
+            document.getElementById('stat-month-days').innerText = monthDays;
+            document.getElementById('stat-month-hours').innerText = monthHours.toFixed(2);
+        });
+
+        // Initialize app
+        window.onload = async () => {
+            await loadEmployees();
+            switchTab('dashboard'); 
+        };
+    </script>
+</body>
+</html>
